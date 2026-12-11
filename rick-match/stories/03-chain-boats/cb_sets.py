@@ -960,7 +960,7 @@ def build_chain_tug(name="chain_tug", loc=(0, 11.0, 0.0), rot_z=0.0):
     wh = P.MB()
     P.tube(wh, (-1.75, -0.55, 2.5), (-1.75, -0.55, 3.15), 0.05, segs=10, mi=0)
     P.tube(wh, (-1.75, -0.68, 3.05), (-1.75, -0.45, 3.05), 0.34, segs=16, mi=1)
-    who = wh.build(f"{name}_helm", [m_rust, m_wood("#8a5c30", "helm_w")], parent=root, sharp=35)
+    who = wh.build(f"{name}_helm", [m_rust, M_wood("#8a5c30", "helm_w")], parent=root, sharp=35)
     add_ink(who, 0.012)
 
     # 2. Pivoting Bow Boom (+X crane jib dipping down into water) & Stern Boom (-X)
@@ -1381,7 +1381,7 @@ def build_forge_world(seed=33):
     asset("barrel_03", (-1.1, 3.8, 0.0), height=0.86)
     asset("wooden_bucket_01", (1.6, 2.9, 0.0), height=0.40)
     haze((0, 2.5, 2.5), (16, 16, 8), 0.012, "#ffb478", 0.6)
-    motes((0, 2.8, 1.6), (7, 5, 3.5), 140, "#ffc268", emit=1.5, seed=9)
+    motes((0, 2.8, 2.2), (11, 9, 5), 140, "#ffc268", emit=1.5, seed=9)
     return dict(key=key, sun=s, fire_pt=fire_pt, map_board=map_p, hammer=hm_piv, sparks=sparks)
 
 

@@ -311,12 +311,12 @@ elif SLOT == "slot2_stakes":
     f_wheels = f_of("Even giant wooden", 0.66)
 
     KEYS = [
-        (1, V(-1.5, 1.6, 2.35), V(-1.2, 11.2, 1.2), 24.0),               # Tracking river paddleboat + barge dragged -X!
-        (max(18, f_horses - 22), V(-2.6, 1.8, 2.05), V(-3.2, 11.2, 1.1), 25.0),
-        (f_horses + 22, V(-3.6, -1.2, 1.55), V(-1.6, 2.2, 1.1), 26.5),   # Smooth ~44f crane-pan onto straining towpath horses!
-        (max(f_horses + 30, f_wheels - 20), V(-1.6, -0.8, 1.60), V(-0.8, 2.4, 1.15), 27.0),
-        (min(NF - 12, f_wheels + 24), V(-2.4, 4.8, 1.25), V(-0.8, 10.6, 0.78), 32.0),  # Smooth ~44f push to spinning red paddlewheels!
-        (NF, V(-4.0, 5.0, 1.28), V(-2.2, 10.8, 0.80), 32.5),
+        (1, V(-1.2, -1.2, 2.35), V(-0.6, 11.2, 1.2), 25.0),               # Tracking river paddleboat + barge dragged -X!
+        (max(18, f_horses - 22), V(-2.8, -1.0, 2.05), V(-2.8, 11.2, 1.1), 26.0),
+        (f_horses + 22, V(-3.8, -1.8, 1.62), V(-1.4, 2.1, 1.15), 27.5),   # Smooth crane-pan onto straining towpath horses!
+        (max(f_horses + 30, f_wheels - 20), V(-1.8, -1.4, 1.65), V(-0.8, 2.2, 1.15), 28.0),
+        (min(NF - 12, f_wheels + 24), V(-2.4, 0.2, 1.75), V(-1.0, 10.6, 0.78), 44.0),  # Smooth zoom/push to spinning red paddlewheels!
+        (NF, V(-3.4, 0.2, 1.75), V(-2.2, 10.8, 0.80), 45.0),
     ]
     PATH = R4.FlowCamL(KEYS)
     PATH.key_camera(cam, range(1, NF + 1))
@@ -706,6 +706,8 @@ light_ok = CS.one_shadow_check()
 assert light_ok, "LIGHT RULE BROKEN during bake!"
 
 _st_chk = SL.State(os.path.join(SHOT_DIR, "state.pkl"))
+_HEADS = [o for o in bpy.data.objects if o.type == "ARMATURE" and "Head" in o.pose.bones and not o.hide_render]
+_worst_h = (9e9, None, None)
 _inside = []
 for _f in range(1, NF + 1):
     sc.frame_set(_f)
@@ -715,6 +717,12 @@ for _f in range(1, NF + 1):
     cam.rotation_quaternion = (_a_ - _l_).to_track_quat("-Z", "Y")
     bpy.context.view_layer.update()
     _cl = cam.matrix_world.translation
+    for _ho in _HEADS:
+        if _ho.hide_render:
+            continue
+        _hd = (_ho.matrix_world @ _ho.pose.bones["Head"].head - _cl).length
+        if _hd < _worst_h[0]:
+            _worst_h = (_hd, _ho.name, _f)
     for _o in bpy.data.objects:
         if _o.type != "MESH" or _o.hide_render or not _o.visible_get():
             continue
@@ -725,6 +733,8 @@ for _f in range(1, NF + 1):
             continue
         if all(_lo[i] - 0.1 <= _cl[i] <= _hi[i] + 0.1 for i in range(3)):
             _inside.append((_f, _o.name))
+print("BAKE HEAD CLEARANCE: %.2fm (%s, f%s)" % _worst_h, flush=True)
+assert _worst_h[0] >= 0.9, f"Camera too close to head: {_worst_h}"
 if _inside:
     print("BAKE CAMERA CLIPS:", _inside[:10], flush=True)
     assert False, f"Camera clips inside {len(_inside)} object boxes: {_inside[:5]}"
