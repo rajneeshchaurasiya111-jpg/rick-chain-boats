@@ -1,0 +1,76 @@
+name: Assemble Chain Boats From Existing Render Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Workflow run ID with prep-bundle and frames-shard-0..19'
+        required: true
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install FFmpeg, fonts & Python deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install numpy pillow scipy opencv-python-headless requests
+
+      - name: Download prep & rendered shards from run
+        uses: actions/download-artifact@v4
+        with:
+          path: _dl
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Assemble video, captions, SFX/music & QC gates
+        run: |
+          mkdir -p audio rick-match/stories/03-chain-boats/shots merged_frames qc_out
+          cp _dl/prep-bundle/audio/vo_words.json audio/vo_words.json
+          cp _dl/prep-bundle/rick-match/stories/03-chain-boats/shots/slots.json rick-match/stories/03-chain-boats/shots/slots.json
+          for d in _dl/frames-shard-*; do
+            if [ -d "$d" ]; then
+              for slotd in "$d"/*; do
+                if [ -d "$slotd" ]; then
+                  sn=$(basename "$slotd")
+                  mkdir -p "merged_frames/$sn"
+                  cp -n "$slotd"/*.png "merged_frames/$sn/" 2>/dev/null || true
+                fi
+              done
+            fi
+          done
+
+          : > qc_out/motion_summary.txt
+          for slotd in merged_frames/*; do
+            if [ -d "$slotd" ]; then
+              sn=$(basename "$slotd")
+              echo "=== $sn ===" >> qc_out/motion_summary.txt
+              python -I rick-match/tools/motion_check.py "$slotd" --plot >> qc_out/motion_summary.txt 2>&1 || true
+              mv "merged_frames/${sn}_motion.png" "qc_out/${sn}_motion.png" 2>/dev/null || true
+            fi
+          done
+
+          python -I rick-match/stories/03-chain-boats/cb_assemble.py \
+            --frames-root merged_frames \
+            --out qc_out/chain_boats_v1.mp4
+
+          ffmpeg -y -i qc_out/chain_boats_v1.mp4 -vf "fps=1,scale=270:-1,tile=6x11" qc_out/contact_sheet_%d.jpg
+          ffmpeg -y -i qc_out/chain_boats_v1.mp4 -vf "scale=720:1280:flags=lanczos" -c:v libx264 -crf 24 -preset slow \
+            -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
+            -c:a aac -b:a 128k -movflags +faststart qc_out/chain_boats_phone.mp4
+          cp rick-match/stories/03-chain-boats/CREDITS_SFX.md qc_out/ 2>/dev/null || true
+
+      - name: Upload assembled video & QC artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chain-boats-output
+          path: qc_out
